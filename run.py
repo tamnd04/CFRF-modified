@@ -2,7 +2,7 @@ import numpy as np
 from tqdm import tqdm
 from math import exp
 import os
-os.environ['CUDA_VISIBLE_DEVICES']='2'
+os.environ['CUDA_VISIBLE_DEVICES']='0'
 import signal
 import json
 import argparse
@@ -98,7 +98,7 @@ class TrainLoop_fusion_mim():
 
         self.movie_ids = pkl.load(open("data/movie_ids.pkl", "rb"))
 
-        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"count":0}
+        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"count":0,"recommended_items":set()}
         self.metrics_gen={"dist1":0,"dist2":0,"dist3":0,"dist4":0,"bleu1":0,"bleu2":0,"bleu3":0,"bleu4":0,"count":0}
 
         self.build_model(is_finetune)
@@ -172,10 +172,13 @@ class TrainLoop_fusion_mim():
             self.metrics_rec["recall@10"] += int(target_idx in pred_idx[b][:10].tolist())
             self.metrics_rec["recall@50"] += int(target_idx in pred_idx[b][:50].tolist())
             self.metrics_rec["count"] += 1
+            # Track unique recommended items for Item Ratio
+            top1_item = self.movie_ids[pred_idx[b][0].item()]
+            self.metrics_rec["recommended_items"].add(top1_item)
 
     def val(self,is_test=False):
         self.metrics_gen={"ppl":0,"dist1":0,"dist2":0,"dist3":0,"dist4":0,"bleu1":0,"bleu2":0,"bleu3":0,"bleu4":0,"count":0}
-        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"gate":0,"count":0,'gate_count':0}
+        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"gate":0,"count":0,'gate_count':0,"recommended_items":set()}
         self.model.eval()
         if is_test:
             val_dataset = dataset('data/test_data.jsonl', self.opt)
@@ -198,7 +201,15 @@ class TrainLoop_fusion_mim():
             recs.extend(rec.cpu())
             self.metrics_cal_rec(rec_loss, rec_scores, movie)
 
-        output_dict_rec={key: self.metrics_rec[key] / self.metrics_rec['count'] for key in self.metrics_rec}
+        # Calculate Item Ratio
+        total_items = len(self.movie_ids)
+        unique_recommended = len(self.metrics_rec["recommended_items"])
+        item_ratio = unique_recommended / total_items if total_items > 0 else 0
+        
+        output_dict_rec={key: self.metrics_rec[key] / self.metrics_rec['count'] for key in self.metrics_rec if key not in ['recommended_items', 'gate_count']}
+        output_dict_rec['item_ratio'] = item_ratio
+        output_dict_rec['unique_items'] = unique_recommended
+        output_dict_rec['total_items'] = total_items
         print(output_dict_rec)
 
         return output_dict_rec
@@ -314,7 +325,7 @@ class TrainLoop_fusion_rec():
 
         self.movie_ids = pkl.load(open("data/movie_ids.pkl", "rb"))
 
-        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"count":0}
+        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"count":0,"recommended_items":set()}
         self.metrics_gen={"dist1":0,"dist2":0,"dist3":0,"dist4":0,"bleu1":0,"bleu2":0,"bleu3":0,"bleu4":0,"count":0}
 
         self.build_model(is_finetune)
@@ -429,10 +440,13 @@ class TrainLoop_fusion_rec():
             self.metrics_rec["recall@10"] += int(target_idx in pred_idx[b][:10].tolist())
             self.metrics_rec["recall@50"] += int(target_idx in pred_idx[b][:50].tolist())
             self.metrics_rec["count"] += 1
+            # Track unique recommended items for Item Ratio
+            top1_item = self.movie_ids[pred_idx[b][0].item()]
+            self.metrics_rec["recommended_items"].add(top1_item)
 
     def val(self,is_test=False):
         self.metrics_gen={"ppl":0,"dist1":0,"dist2":0,"dist3":0,"dist4":0,"bleu1":0,"bleu2":0,"bleu3":0,"bleu4":0,"count":0}
-        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"gate":0,"count":0,'gate_count':0}
+        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"gate":0,"count":0,'gate_count':0,"recommended_items":set()}
         self.model.eval()
         if is_test:
             val_dataset = dataset('data/test_data.jsonl', self.opt)
@@ -455,7 +469,15 @@ class TrainLoop_fusion_rec():
             recs.extend(rec.cpu())
             self.metrics_cal_rec(rec_loss, rec_scores, movie)
 
-        output_dict_rec={key: self.metrics_rec[key] / self.metrics_rec['count'] for key in self.metrics_rec}
+        # Calculate Item Ratio
+        total_items = len(self.movie_ids)
+        unique_recommended = len(self.metrics_rec["recommended_items"])
+        item_ratio = unique_recommended / total_items if total_items > 0 else 0
+        
+        output_dict_rec={key: self.metrics_rec[key] / self.metrics_rec['count'] for key in self.metrics_rec if key not in ['recommended_items', 'gate_count']}
+        output_dict_rec['item_ratio'] = item_ratio
+        output_dict_rec['unique_items'] = unique_recommended
+        output_dict_rec['total_items'] = total_items
         print(output_dict_rec)
 
         return output_dict_rec
@@ -570,7 +592,7 @@ class TrainLoop_fusion_gen():
 
         self.movie_ids = pkl.load(open("data/movie_ids.pkl", "rb"))
 
-        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"count":0}
+        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"count":0,"recommended_items":set()}
         self.metrics_gen={"dist1":0,"dist2":0,"dist3":0,"dist4":0,"bleu1":0,"bleu2":0,"bleu3":0,"bleu4":0,"count":0}
 
         self.build_model(is_finetune=True)
@@ -639,7 +661,7 @@ class TrainLoop_fusion_gen():
                 self.model.train()
                 self.zero_grad()
 
-                scores, preds, rec_scores, rec_loss, gen_loss, mask_loss, info_db_loss, info_con_loss=self.model(context.cuda(), response.cuda(), mask_response.cuda(), concept_mask, dbpedia_mask, seed_sets, movie, concept_vec, db_vec, entity_vector.cuda(), rec, test=False)
+                scores, preds, rec_scores, rec_loss, gen_loss, mask_loss, info_db_loss, info_con_loss=self.model(context.cuda(), response.cuda(), mask_response.cuda(), concept_mask.cuda(), dbpedia_mask.cuda(), seed_sets, movie.cuda(), concept_vec.cuda(), db_vec.cuda(), entity_vector.cuda(), rec.cuda(), test=False)
 
                 joint_loss=gen_loss
 
@@ -664,7 +686,7 @@ class TrainLoop_fusion_gen():
 
     def val(self,is_test=False):
         self.metrics_gen={"ppl":0,"dist1":0,"dist2":0,"dist3":0,"dist4":0,"bleu1":0,"bleu2":0,"bleu3":0,"bleu4":0,"count":0}
-        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"gate":0,"count":0,'gate_count':0}
+        self.metrics_rec={"recall@1":0,"recall@10":0,"recall@50":0,"loss":0,"gate":0,"count":0,'gate_count':0,"recommended_items":set()}
         self.model.eval()
         if is_test:
             val_dataset = dataset('data/test_data.jsonl', self.opt)
@@ -686,18 +708,24 @@ class TrainLoop_fusion_gen():
                 for b in range(batch_size):
                     seed_set = entity[b].nonzero().view(-1).tolist()
                     seed_sets.append(seed_set)
-                _, _, _, _, gen_loss, mask_loss, info_db_loss, info_con_loss = self.model(context.cuda(), response.cuda(), mask_response.cuda(), concept_mask, dbpedia_mask, seed_sets, movie, concept_vec, db_vec, entity_vector.cuda(), rec, test=False)
-                scores, preds, rec_scores, rec_loss, _, mask_loss, info_db_loss, info_con_loss = self.model(context.cuda(), response.cuda(), mask_response.cuda(), concept_mask, dbpedia_mask, seed_sets, movie, concept_vec, db_vec, entity_vector.cuda(), rec, test=True, maxlen=20, bsz=batch_size)
+                _, _, _, _, gen_loss, mask_loss, info_db_loss, info_con_loss = self.model(context.cuda(), response.cuda(), mask_response.cuda(), concept_mask.cuda(), dbpedia_mask.cuda(), seed_sets, movie.cuda(), concept_vec.cuda(), db_vec.cuda(), entity_vector.cuda(), rec.cuda(), test=False)
+                scores, preds, rec_scores, rec_loss, _, mask_loss, info_db_loss, info_con_loss = self.model(context.cuda(), response.cuda(), mask_response.cuda(), concept_mask.cuda(), dbpedia_mask.cuda(), seed_sets, movie.cuda(), concept_vec.cuda(), db_vec.cuda(), entity_vector.cuda(), rec.cuda(), test=True, maxlen=20, bsz=batch_size)
 
             golden_sum.extend(self.vector2sentence(response.cpu()))
             inference_sum.extend(self.vector2sentence(preds.cpu()))
             context_sum.extend(self.vector2sentence(context.cpu()))
             recs.extend(rec.cpu())
             losses.append(torch.mean(gen_loss))
+            self.metrics_cal_rec(rec_loss, rec_scores, movie)
             #print(losses)
             #exit()
 
         self.metrics_cal_gen(losses,inference_sum,golden_sum,recs)
+
+        # Calculate Item Ratio for recommendation
+        total_items = len(self.movie_ids)
+        unique_recommended = len(self.metrics_rec["recommended_items"])
+        item_ratio = unique_recommended / total_items if total_items > 0 else 0
 
         output_dict_gen={}
         for key in self.metrics_gen:
@@ -705,6 +733,14 @@ class TrainLoop_fusion_gen():
                 output_dict_gen[key]=self.metrics_gen[key]/self.metrics_gen['count']
             else:
                 output_dict_gen[key]=self.metrics_gen[key]
+        
+        # Add selected recommendation metrics (excluding recall metrics)
+        output_dict_gen['loss'] = self.metrics_rec['loss'] / self.metrics_rec['count'] if self.metrics_rec['count'] > 0 else 0
+        output_dict_gen['gate'] = self.metrics_rec['gate'] / self.metrics_rec['count'] if self.metrics_rec['count'] > 0 else 0
+        output_dict_gen['item_ratio'] = item_ratio
+        output_dict_gen['unique_items'] = unique_recommended
+        output_dict_gen['total_items'] = total_items
+        
         print(output_dict_gen)
 
         f=open('context_test.txt','w',encoding='utf-8')
@@ -774,6 +810,24 @@ class TrainLoop_fusion_gen():
         self.metrics_gen['dist2']=dis2
         self.metrics_gen['dist3']=dis3
         self.metrics_gen['dist4']=dis4
+
+    def metrics_cal_rec(self,rec_loss,scores,labels):
+        batch_size = len(labels.view(-1).tolist())
+        self.metrics_rec["loss"] += rec_loss
+        outputs = scores.cpu()
+        outputs = outputs[:, torch.LongTensor(self.movie_ids)]
+        _, pred_idx = torch.topk(outputs, k=100, dim=1)
+        for b in range(batch_size):
+            if labels[b].item()==0:
+                continue
+            target_idx = self.movie_ids.index(labels[b].item())
+            self.metrics_rec["recall@1"] += int(target_idx in pred_idx[b][:1].tolist())
+            self.metrics_rec["recall@10"] += int(target_idx in pred_idx[b][:10].tolist())
+            self.metrics_rec["recall@50"] += int(target_idx in pred_idx[b][:50].tolist())
+            self.metrics_rec["count"] += 1
+            # Track unique recommended items for Item Ratio
+            top1_item = self.movie_ids[pred_idx[b][0].item()]
+            self.metrics_rec["recommended_items"].add(top1_item)
 
     def vector2sentence(self,batch_sen):
         sentences=[]

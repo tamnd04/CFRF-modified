@@ -122,7 +122,7 @@ class TrainLoop_fusion_rl():
                     pg['lr'] = self.model.lr
                 
                 total_rewards.append(np.sum(self.model.ac.rewards))
-                loss,ploss,vloss,eloss = self.model.ac.update(self.model.ac_optimizer, self.model.device, self.model.ent_weight,1.0-np.array(batch_done,dtype=np.float).astype(int))
+                loss,ploss,vloss,eloss = self.model.ac.update(self.model.ac_optimizer, self.model.device, self.model.ent_weight,1.0-np.array(batch_done,dtype=np.float64).astype(int))
                 total_losses.append(loss)
                 total_plosses.append(ploss)
                 total_vlosses.append(vloss)

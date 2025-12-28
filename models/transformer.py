@@ -113,8 +113,11 @@ def create_position_codes(n_pos, dim, out):
         for pos in range(n_pos)
     ])
 
-    out[:, 0::2] = torch.FloatTensor(np.sin(position_enc)).type_as(out)
-    out[:, 1::2] = torch.FloatTensor(np.cos(position_enc)).type_as(out)
+    # Create a new tensor instead of modifying in-place
+    out_data = out.data.clone()
+    out_data[:, 0::2] = torch.FloatTensor(np.sin(position_enc)).type_as(out)
+    out_data[:, 1::2] = torch.FloatTensor(np.cos(position_enc)).type_as(out)
+    out.data = out_data
     out.detach_()
     out.requires_grad = False
 

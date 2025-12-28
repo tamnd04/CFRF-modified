@@ -210,6 +210,7 @@ class CrossModel(nn.Module):
         self.lr=opt['learningrate']
         self.ac_optimizer = optim.Adam(self.ac.parameters(), lr=opt['learningrate'])
         self.device = torch.device('cuda:0') if torch.cuda.is_available() else 'cpu'
+        self.ac.to(self.device)  # Move ActorCritic to GPU
         self.ent_weight = 1e-3
         self.step = 0
         self.target_count = 0
@@ -222,6 +223,7 @@ class CrossModel(nn.Module):
         self.db_rl_gate_norm = nn.Linear(opt['dim'], 1) 
         self.concept_env = ConceptEnvironment(self.concept_kg,128,opt['dim'])
         self.concept_ac = ConceptActorCritic(opt['dim'],4*128,128,3,opt['batch_size'])
+        self.concept_ac.to(self.device)  # Move ConceptActorCritic to GPU
         self.con_rl_selfAttention = ConceptRlSelfAttentionLayer(opt['dim'],opt['dim'])
         self.user_norm = nn.Linear(opt['dim']*2, opt['dim'])
         self.gate_norm = nn.Linear(opt['dim'], 1)

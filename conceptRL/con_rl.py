@@ -49,7 +49,7 @@ class ConceptActorCritic(nn.Module):
         x = F.dropout(F.elu(out), p=0.5)
 
         actor_logits = self.actor(x)
-        actor_logits[1 - batch_act_mask] = -999999.0
+        actor_logits[(1 - batch_act_mask).bool()] = -999999.0
         act_probs = F.softmax(actor_logits, dim=-1)  # Tensor of [bs, act_dim]
         
         state_value = self.critic(x) # shape: [batch_size, 1]

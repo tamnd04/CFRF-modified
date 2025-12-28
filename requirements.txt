@@ -1,0 +1,9 @@
+# PyTorch with CUDA 12.8 (install first with specific command)
+# pip3 install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+
+# Other dependencies
+numpy>=2.4.0
+tqdm>=4.67.1
+nltk>=3.9.2
+torch-geometric>=2.7.0
+psutil>=5.8.0
