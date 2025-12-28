@@ -26,10 +26,8 @@ venv/
 ENV/
 env/
 
-# PyTorch
-*.pth
-*.pkl
-saved_model/
+# PyTorch model files (>= 60MB)
+saved_model/net_parameter1.pkl
 
 # Jupyter Notebook
 .ipynb_checkpoints
